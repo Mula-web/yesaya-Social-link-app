@@ -49,6 +49,8 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
 
       - name: Prepare Gradle & signing keystore
+        env:
+          DEBUG_KS_B64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x gradlew
@@ -58,14 +60,20 @@ jobs:
             unzip -q /tmp/gradle.zip -d /tmp/gradle-dist
             echo "GRADLE_CMD=/tmp/gradle-dist/gradle-9.3.1/bin/gradle" >> "$GITHUB_ENV"
           fi
-          if [ -f debug.keystore.base64 ]; then
+          if [ -n "$DEBUG_KS_B64" ]; then
+            echo "Using DEBUG_KEYSTORE_BASE64 secret"
+            printf '%s' "$DEBUG_KS_B64" | tr -d '[:space:]' | base64 -d > debug.keystore
+          elif [ -f debug.keystore.base64 ]; then
+            echo "Using repository debug.keystore.base64"
             base64 -d debug.keystore.base64 > debug.keystore
           else
+            echo "::warning::debug.keystore.base64 missing! Generating fallback keystore (SHA-1 will NOT match Firebase OAuth)."
             keytool -genkey -v -keystore debug.keystore \
               -storepass android -alias androiddebugkey -keypass android \
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Android Debug,O=Android,C=US"
           fi
+          keytool -list -v -keystore debug.keystore -storepass android | grep -E "SHA1:|SHA256:" || true
 
       - name: Restore optional google-services.json from secret
         env:

@@ -176,7 +176,9 @@ fun YesayaRoot(
             }
         }
     } else if (user == null) {
-        AuthScreen(onAuthSuccess = { /* AuthStateListener updates currentUser */ })
+        AuthScreen(onAuthSuccess = {
+            currentUser = Firebase.auth.currentUser
+        })
     } else {
         key(user.uid) {
             AuthenticatedYesayaShell(

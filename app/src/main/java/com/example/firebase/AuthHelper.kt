@@ -43,6 +43,8 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
+import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.example.ui.theme.yesayaActionBrush
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -130,9 +132,18 @@ fun onGoogleSignInClicked(
         return
     }
     val signInOption = GetSignInWithGoogleOption.Builder(serverClientId = clientId).build()
-    val request = GetCredentialRequest.Builder()
+    val primaryRequest = GetCredentialRequest.Builder()
         .addCredentialOption(signInOption)
         .build()
+    val fallbackGoogleIdOption = GetGoogleIdOption.Builder()
+        .setFilterByAuthorizedAccounts(false)
+        .setServerClientId(clientId)
+        .setAutoSelectEnabled(false)
+        .build()
+    val fallbackRequest = GetCredentialRequest.Builder()
+        .addCredentialOption(fallbackGoogleIdOption)
+        .build()
+
     scope.launch {
         try {
             val activity = context as? Activity
@@ -140,7 +151,13 @@ fun onGoogleSignInClicked(
                     onAuthError("Unable to start sign-in from this context.")
                     return@launch
                 }
-            val cred = credentialManager.getCredential(activity, request).credential
+            val result = try {
+                credentialManager.getCredential(activity, primaryRequest)
+            } catch (primaryErr: NoCredentialException) {
+                Log.w(TAG, "Primary Sign-In had no credentials, trying general Google ID option", primaryErr)
+                credentialManager.getCredential(activity, fallbackRequest)
+            }
+            val cred = result.credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
                 val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
                 Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
@@ -149,8 +166,20 @@ fun onGoogleSignInClicked(
                 onAuthError("Unexpected credential type received.")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w(TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
-            onAuthCancelled()
+            val detail = e.errorMessage?.toString()?.trim().orEmpty()
+            Log.w(TAG, "Google Sign-In flow cancelled/aborted: type=${e.type} msg=$detail", e)
+            if (detail.isNotEmpty() && !detail.contains("canceled by the user", ignoreCase = true) &&
+                !detail.contains("cancelled by the user", ignoreCase = true)
+            ) {
+                onAuthError("Google Sign-In aborted: $detail")
+            } else {
+                onAuthError("Google Sign-In did not complete. If you already selected an account, the APK signing SHA-1 may not match Firebase.")
+                onAuthCancelled()
+            }
+        } catch (e: GetCredentialException) {
+            val detail = e.errorMessage?.toString() ?: e.localizedMessage ?: e.type
+            Log.e(TAG, "CredentialManager error (${e.type}): $detail", e)
+            onAuthError("Sign-in error (${e.type}): $detail")
         } catch (e: Exception) {
             Log.e(TAG, "Google Sign-In failed", e)
             onAuthError(e.localizedMessage ?: "Sign in failed. Please try again.")

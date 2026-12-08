@@ -1,0 +1,219 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public discovery profile for a Yesaya user (no PII such as email).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of the user." },
+        "username": { "type": "string", "description": "Unique lowercase handle (3-24 chars)." },
+        "displayName": { "type": "string", "description": "Public display name." },
+        "bio": { "type": "string", "description": "Short bio or status tagline." },
+        "photoData": { "type": "string", "description": "Optional compressed base64 JPEG avatar." },
+        "interests": { "type": "array", "description": "Up to 15 user interests." },
+        "interestsLower": { "type": "array", "description": "Lowercase interest tokens for query matching." },
+        "discoverable": { "type": "boolean", "description": "Whether the profile appears in interest/location discovery." },
+        "latitude": { "type": "number", "description": "Coarse latitude for radius lookup." },
+        "longitude": { "type": "number", "description": "Coarse longitude for radius lookup." },
+        "locationName": { "type": "string", "description": "City or area label." },
+        "searchRadiusKm": { "type": "integer", "description": "Preferred discovery radius in kilometers (1-100)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": [
+        "userId",
+        "username",
+        "displayName",
+        "bio",
+        "interests",
+        "interestsLower",
+        "discoverable",
+        "locationName",
+        "searchRadiusKm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PrivateAccount": {
+      "title": "PrivateAccount",
+      "description": "Owner-only PII record storing the user's verified email.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "email", "createdAt", "updatedAt"]
+    },
+    "UsernameReservation": {
+      "title": "UsernameReservation",
+      "description": "Unique username reservation mapping lowercase handle to owner UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "username", "createdAt"]
+    },
+    "LinkRequest": {
+      "title": "LinkRequest",
+      "description": "Connection request between two Yesaya users with shared interests and intro message.",
+      "type": "object",
+      "properties": {
+        "fromUserId": { "type": "string" },
+        "toUserId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "fromUsername": { "type": "string" },
+        "fromDisplayName": { "type": "string" },
+        "fromPhotoData": { "type": "string" },
+        "toUsername": { "type": "string" },
+        "toDisplayName": { "type": "string" },
+        "toPhotoData": { "type": "string" },
+        "sharedInterests": { "type": "array" },
+        "introMessage": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "accepted", "declined"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "fromUserId",
+        "toUserId",
+        "memberUids",
+        "fromUsername",
+        "fromDisplayName",
+        "toUsername",
+        "toDisplayName",
+        "sharedInterests",
+        "introMessage",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Chat": {
+      "title": "Chat",
+      "description": "Private 1-on-1 or group conversation visible exclusively to memberUids.",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["direct", "group"] },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "adminUids": { "type": "array" },
+        "memberNames": { "type": "object" },
+        "lastMessageText": { "type": "string" },
+        "lastMessageType": { "type": "string", "enum": ["none", "text", "image", "video", "voice"] },
+        "lastMessageSenderId": { "type": "string" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdBy": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "type",
+        "title",
+        "description",
+        "memberUids",
+        "adminUids",
+        "memberNames",
+        "lastMessageText",
+        "lastMessageType",
+        "lastMessageSenderId",
+        "lastMessageAt",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Message in a private or group chat, denormalizing memberUids for fast rule evaluation.",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "messageType": { "type": "string", "enum": ["text", "image", "video", "voice"] },
+        "text": { "type": "string" },
+        "mediaData": { "type": "string" },
+        "mediaDurationMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "chatId",
+        "senderId",
+        "senderName",
+        "memberUids",
+        "messageType",
+        "text",
+        "createdAt"
+      ]
+    },
+    "StatusUpdate": {
+      "title": "StatusUpdate",
+      "description": "24-hour disappearing status shared exclusively with linked contacts.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "username": { "type": "string" },
+        "displayName": { "type": "string" },
+        "authorPhotoData": { "type": "string" },
+        "viewerUids": { "type": "array" },
+        "viewedBy": { "type": "array" },
+        "statusType": { "type": "string", "enum": ["text", "image"] },
+        "text": { "type": "string" },
+        "bgColorHex": { "type": "string" },
+        "mediaData": { "type": "string" },
+        "expiresAtMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId",
+        "username",
+        "displayName",
+        "viewerUids",
+        "viewedBy",
+        "statusType",
+        "text",
+        "bgColorHex",
+        "expiresAtMs",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public discovery profiles for Yesaya members."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateAccount" },
+      "description": "Owner-isolated private account PII document (account)."
+    },
+    "/usernames/{username}": {
+      "schema": { "$ref": "#/entities/UsernameReservation" },
+      "description": "Unique username reservation index."
+    },
+    "/linkRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/LinkRequest" },
+      "description": "Pending and resolved Link requests between two users."
+    },
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/Chat" },
+      "description": "Private 1-on-1 and group chats."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a chat."
+    },
+    "/statuses/{statusId}": {
+      "schema": { "$ref": "#/entities/StatusUpdate" },
+      "description": "24-hour disappearing status updates visible to linked contacts."
+    }
+  }
+}

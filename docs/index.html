@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yesaya — Link | from Skumo</title>
+  <meta name="description" content="Meet like-minded people nearby, chat privately, share 24h moments, and ask Skumo AI." />
+  <meta name="theme-color" content="#FF5C28" />
+  <style>
+    :root {
+      --bg: #FFF8F0;
+      --card: #FFFFFF;
+      --main: #FF5C28;
+      --amber: #FFB800;
+      --ink: #141414;
+      --muted: #635852;
+      --accent: #FFD9C2;
+      --border: #F0DFD3;
+      --grad: linear-gradient(135deg, #FF5C28 0%, #FFB800 100%);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: radial-gradient(circle at top center, rgba(255, 92, 40, 0.10), transparent 55%), var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 28px 18px 24px;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .brand-lockup {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .icon-box {
+      width: 96px;
+      height: 96px;
+      border-radius: 26px;
+      padding: 3px;
+      background: var(--grad);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 12px 28px rgba(255, 92, 40, 0.16);
+    }
+
+    .icon-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 23px;
+      background: #FCF4E9;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+
+    .icon-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    h1 {
+      font-size: 38px;
+      font-weight: 800;
+      letter-spacing: -1.1px;
+      line-height: 1.05;
+    }
+
+    .link-pill {
+      display: inline-block;
+      padding: 6px 20px;
+      border-radius: 999px;
+      background: rgba(255, 217, 194, 0.72);
+      border: 1.5px solid #FF8811;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      color: var(--main);
+    }
+
+    .subtitle {
+      font-size: 15px;
+      line-height: 1.5;
+      color: var(--muted);
+      max-width: 340px;
+    }
+
+    .cards {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .badge-dot {
+      width: 40px;
+      height: 40px;
+      flex-shrink: 0;
+      border-radius: 12px;
+      background: var(--grad);
+      color: #FFF;
+      font-weight: 800;
+      font-size: 18px;
+      display: grid;
+      place-items: center;
+    }
+
+    .card h3 {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .card p {
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.35;
+    }
+
+    .actions {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-top: 4px;
+    }
+
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      min-height: 52px;
+      padding: 14px 20px;
+      border-radius: 16px;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: none;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    .btn:active { transform: scale(0.985); }
+
+    .btn-primary {
+      background: var(--grad);
+      color: #FFFFFF;
+      box-shadow: 0 10px 22px rgba(255, 92, 40, 0.25);
+    }
+
+    .btn-secondary {
+      background: var(--card);
+      color: var(--ink);
+      border: 1.5px solid var(--border);
+    }
+
+    .footer {
+      margin-top: 24px;
+      text-align: center;
+    }
+
+    .footer small {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .footer strong {
+      font-size: 16px;
+      letter-spacing: 1.4px;
+      background: var(--grad);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Dismissible APK Download Pop-up Notification */
+    .popup-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(20, 20, 20, 0.42);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+      z-index: 999;
+      animation: fadeIn 0.2s ease-out;
+    }
+
+    .popup-backdrop.hidden {
+      display: none;
+    }
+
+    .popup-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card);
+      border-radius: 24px;
+      border: 1.5px solid var(--border);
+      padding: 20px;
+      box-shadow: 0 20px 44px rgba(20, 20, 20, 0.22);
+      animation: slideUp 0.25s ease-out;
+    }
+
+    .popup-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .popup-mini-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 15px;
+      border: 2px solid var(--main);
+      background: #FCF4E9;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    .popup-mini-icon img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .popup-title {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .popup-badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--main);
+    }
+
+    .popup-desc {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.45;
+      margin-bottom: 16px;
+    }
+
+    .popup-btns {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-ignore {
+      background: transparent;
+      color: var(--muted);
+      min-height: 44px;
+      font-weight: 600;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <header class="brand-lockup">
+      <div class="icon-box">
+        <div class="icon-inner">
+          <img src="./yesaya-icon.png" alt="Yesaya icon" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
+          <svg style="display:none" width="64" height="64" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="34" cy="34" r="11" fill="#FF5C28"/>
+            <circle cx="66" cy="34" r="11" fill="#141414"/>
+            <path d="M22 56C29 74 41 80 50 80C59 80 71 74 78 56" stroke="url(#solar)" stroke-width="10" stroke-linecap="round"/>
+            <defs>
+              <linearGradient id="solar" x1="22" y1="68" x2="78" y2="68" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FF5C28"/>
+                <stop offset="1" stop-color="#FFB800"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+      </div>
+      <h1>yesaya</h1>
+      <span class="link-pill">Link</span>
+      <p class="subtitle">Meet like-minded people nearby, chat privately, share 24h moments, and ask Skumo AI.</p>
+    </header>
+
+    <section class="cards">
+      <div class="card">
+        <div class="badge-dot">1</div>
+        <div>
+          <h3>Interest &amp; Radius Matching</h3>
+          <p>Search hobbies or @usernames within 1–100 km.</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="badge-dot">2</div>
+        <div>
+          <h3>Private Links, Voice &amp; 24h Status</h3>
+          <p>Chats, groups, and moments stay strictly between links.</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="badge-dot">3</div>
+        <div>
+          <h3>Powered by Skumo AI</h3>
+          <p>Instant answers, icebreakers, and meetup ideas.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="actions">
+      <a id="main-apk-btn" class="btn btn-primary" href="#" rel="noopener">
+        Download Yesaya for Android (.apk)
+      </a>
+      <a class="btn btn-secondary" href="https://ais-pre-jzoeewl6s6abcfx52zh2jx-722069563126.europe-west3.run.app" target="_blank" rel="noopener">
+        Try Web Preview Instead
+      </a>
+    </section>
+
+    <footer class="footer">
+      <small>from</small>
+      <strong>Skumo</strong>
+    </footer>
+  </main>
+
+  <!-- Pop-up Notification Allowing Instant APK Download or Ignore -->
+  <div id="apk-popup" class="popup-backdrop" role="dialog" aria-modal="true" aria-labelledby="popup-title">
+    <div class="popup-card">
+      <div class="popup-top">
+        <div class="popup-mini-icon">
+          <img src="./yesaya-icon.png" alt="Yesaya" onerror="this.style.display='none'" />
+        </div>
+        <div>
+          <div id="popup-title" class="popup-title">Download Yesaya App</div>
+          <div class="popup-badge">Yesaya — Link (Android APK)</div>
+        </div>
+      </div>
+      <p class="popup-desc">
+        Get the Android app file (<strong>Yesaya.apk</strong>) directly on your phone with one tap, or ignore this notification to continue on the page.
+      </p>
+      <div class="popup-btns">
+        <a id="popup-apk-btn" class="btn btn-primary" href="#" rel="noopener">
+          Download App File (.apk)
+        </a>
+        <button id="ignore-btn" class="btn btn-ignore" type="button">
+          Ignore for now
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var repo = "__GITHUB_REPO__";
+      if (!repo || repo.indexOf("__GITHUB_") === 0) {
+        var host = window.location.hostname || "";
+        var pathParts = (window.location.pathname || "/").split("/").filter(Boolean);
+        if (host.endsWith(".github.io") && pathParts.length > 0) {
+          var owner = host.replace(".github.io", "");
+          repo = owner + "/" + pathParts[0];
+        }
+      }
+
+      var apkUrl = (repo && repo.indexOf("/") !== -1)
+        ? "https://github.com/" + repo + "/releases/latest/download/Yesaya.apk"
+        : "https://ais-pre-jzoeewl6s6abcfx52zh2jx-722069563126.europe-west3.run.app";
+
+      var popupBtn = document.getElementById("popup-apk-btn");
+      var mainBtn = document.getElementById("main-apk-btn");
+      popupBtn.href = apkUrl;
+      mainBtn.href = apkUrl;
+
+      var backdrop = document.getElementById("apk-popup");
+      document.getElementById("ignore-btn").addEventListener("click", function () {
+        backdrop.classList.add("hidden");
+      });
+      backdrop.addEventListener("click", function (e) {
+        if (e.target === backdrop) {
+          backdrop.classList.add("hidden");
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

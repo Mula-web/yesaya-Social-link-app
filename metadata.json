@@ -1,0 +1,6 @@
+{
+  "name": "Yesaya",
+  "description": "Connect with like-minded people nearby by shared interests, link up for private chats, group chats, 24h status updates, and ask Skumo AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

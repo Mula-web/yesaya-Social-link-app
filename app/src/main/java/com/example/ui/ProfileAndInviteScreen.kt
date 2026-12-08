@@ -209,7 +209,7 @@ fun ProfileAndInviteScreen(
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Share your Yesaya link on Instagram, WhatsApp, X, or communities so your circles can join and link up.",
+                        text = "Share your 1-tap Yesaya download link on Instagram, WhatsApp, X, or communities so your circles can install and link up.",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White.copy(alpha = 0.92f)
                     )

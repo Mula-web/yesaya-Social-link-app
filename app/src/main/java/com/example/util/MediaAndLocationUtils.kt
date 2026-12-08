@@ -559,7 +559,7 @@ private fun resolveCityName(context: Context, lat: Double, lon: Double): String?
 fun buildInviteMessage(context: Context, username: String): String {
     val url = context.getString(R.string.invite_share_url)
     val handleText = if (username.isNotBlank()) " Connect with me on Yesaya (@$username)!" else ""
-    return "Join me on Yesaya (from Skumo) — find like-minded people nearby by shared interests, link up, chat privately, and share 24h statuses.$handleText\n$url"
+    return "Join me on Yesaya (from Skumo) — find like-minded people nearby by shared interests, link up, chat privately, and share 24h statuses.$handleText Tap to download Yesaya (.apk) in 1 tap:\n$url"
 }
 
 fun shareYesayaInvite(context: Context, username: String) {

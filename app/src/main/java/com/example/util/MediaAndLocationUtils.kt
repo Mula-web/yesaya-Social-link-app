@@ -572,8 +572,8 @@ fun shareYesayaInvite(context: Context, username: String) {
     context.startActivity(Intent.createChooser(intent, "Invite friends to Yesaya"))
 }
 
-fun copyInviteLink(context: Context, username: String) {
+fun copyInviteLink(context: Context, @Suppress("UNUSED_PARAMETER") username: String = "") {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    val message = buildInviteMessage(context, username)
-    clipboard.setPrimaryClip(ClipData.newPlainText("Yesaya Invite", message))
+    val url = context.getString(R.string.invite_share_url)
+    clipboard.setPrimaryClip(ClipData.newPlainText("Yesaya Invite Link", url))
 }

@@ -5,7 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Yesaya — Link | from Skumo</title>
   <meta name="description" content="Meet like-minded people nearby, chat privately, share 24h moments, and ask Skumo AI." />
+  <meta property="og:title" content="Yesaya — Link | from Skumo" />
+  <meta property="og:description" content="Tap to get the Yesaya Android app (.apk) or open the live link." />
+  <meta property="og:image" content="./yesaya-icon.png" />
   <meta name="theme-color" content="#FF5C28" />
+  <link rel="dns-prefetch" href="https://github.com" />
+  <link rel="preconnect" href="https://github.com" crossorigin />
+  <link rel="dns-prefetch" href="https://objects.githubusercontent.com" />
+  <link rel="preconnect" href="https://objects.githubusercontent.com" crossorigin />
   <style>
     :root {
       --bg: #FFF8F0;
@@ -14,7 +21,6 @@
       --amber: #FFB800;
       --ink: #141414;
       --muted: #635852;
-      --accent: #FFD9C2;
       --border: #F0DFD3;
       --grad: linear-gradient(135deg, #FF5C28 0%, #FFB800 100%);
     }
@@ -22,7 +28,7 @@
     * { box-sizing: border-box; margin: 0; padding: 0; }
 
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: radial-gradient(circle at top center, rgba(255, 92, 40, 0.10), transparent 55%), var(--bg);
       color: var(--ink);
       min-height: 100vh;
@@ -67,16 +73,8 @@
       height: 100%;
       border-radius: 23px;
       background: #FCF4E9;
-      overflow: hidden;
       display: grid;
       place-items: center;
-    }
-
-    .icon-inner img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
     }
 
     h1 {
@@ -169,7 +167,7 @@
       text-decoration: none;
       cursor: pointer;
       border: none;
-      transition: transform 0.12s ease, opacity 0.12s ease;
+      transition: transform 0.12s ease;
     }
 
     .btn:active { transform: scale(0.985); }
@@ -205,23 +203,18 @@
       -webkit-text-fill-color: transparent;
     }
 
-    /* Dismissible APK Download Pop-up Notification */
     .popup-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(20, 20, 20, 0.42);
-      backdrop-filter: blur(4px);
+      background: rgba(20, 20, 20, 0.45);
       display: flex;
       align-items: flex-end;
       justify-content: center;
       padding: 16px;
       z-index: 999;
-      animation: fadeIn 0.2s ease-out;
     }
 
-    .popup-backdrop.hidden {
-      display: none;
-    }
+    .popup-backdrop.hidden { display: none; }
 
     .popup-card {
       width: 100%;
@@ -231,7 +224,6 @@
       border: 1.5px solid var(--border);
       padding: 20px;
       box-shadow: 0 20px 44px rgba(20, 20, 20, 0.22);
-      animation: slideUp 0.25s ease-out;
     }
 
     .popup-top {
@@ -247,14 +239,9 @@
       border-radius: 15px;
       border: 2px solid var(--main);
       background: #FCF4E9;
-      overflow: hidden;
+      display: grid;
+      place-items: center;
       flex-shrink: 0;
-    }
-
-    .popup-mini-icon img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
     }
 
     .popup-title {
@@ -288,16 +275,6 @@
       min-height: 44px;
       font-weight: 600;
     }
-
-    @keyframes fadeIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
-    }
-
-    @keyframes slideUp {
-      from { transform: translateY(24px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
-    }
   </style>
 </head>
 <body>
@@ -305,13 +282,12 @@
     <header class="brand-lockup">
       <div class="icon-box">
         <div class="icon-inner">
-          <img src="./yesaya-icon.png" alt="Yesaya icon" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';" />
-          <svg style="display:none" width="64" height="64" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="34" cy="34" r="11" fill="#FF5C28"/>
-            <circle cx="66" cy="34" r="11" fill="#141414"/>
-            <path d="M22 56C29 74 41 80 50 80C59 80 71 74 78 56" stroke="url(#solar)" stroke-width="10" stroke-linecap="round"/>
+          <svg width="64" height="64" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Yesaya icon">
+            <circle cx="34" cy="36" r="10.5" fill="#FF5C28"/>
+            <circle cx="66" cy="36" r="10.5" fill="#141414"/>
+            <path d="M22 57C29 75 41 81 50 81C59 81 71 75 78 57" stroke="url(#solar1)" stroke-width="10" stroke-linecap="round"/>
             <defs>
-              <linearGradient id="solar" x1="22" y1="68" x2="78" y2="68" gradientUnits="userSpaceOnUse">
+              <linearGradient id="solar1" x1="22" y1="69" x2="78" y2="69" gradientUnits="userSpaceOnUse">
                 <stop stop-color="#FF5C28"/>
                 <stop offset="1" stop-color="#FFB800"/>
               </linearGradient>
@@ -353,7 +329,7 @@
         Download Yesaya for Android (.apk)
       </a>
       <a class="btn btn-secondary" href="https://ais-pre-jzoeewl6s6abcfx52zh2jx-722069563126.europe-west3.run.app" target="_blank" rel="noopener">
-        Try Web Preview Instead
+        Open Browser Preview (No Download)
       </a>
     </section>
 
@@ -363,12 +339,21 @@
     </footer>
   </main>
 
-  <!-- Pop-up Notification Allowing Instant APK Download or Ignore -->
   <div id="apk-popup" class="popup-backdrop" role="dialog" aria-modal="true" aria-labelledby="popup-title">
     <div class="popup-card">
       <div class="popup-top">
         <div class="popup-mini-icon">
-          <img src="./yesaya-icon.png" alt="Yesaya" onerror="this.style.display='none'" />
+          <svg width="34" height="34" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="34" cy="36" r="10.5" fill="#FF5C28"/>
+            <circle cx="66" cy="36" r="10.5" fill="#141414"/>
+            <path d="M22 57C29 75 41 81 50 81C59 81 71 75 78 57" stroke="url(#solar2)" stroke-width="10" stroke-linecap="round"/>
+            <defs>
+              <linearGradient id="solar2" x1="22" y1="69" x2="78" y2="69" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FF5C28"/>
+                <stop offset="1" stop-color="#FFB800"/>
+              </linearGradient>
+            </defs>
+          </svg>
         </div>
         <div>
           <div id="popup-title" class="popup-title">Download Yesaya App</div>
@@ -376,7 +361,7 @@
         </div>
       </div>
       <p class="popup-desc">
-        Get the Android app file (<strong>Yesaya.apk</strong>) directly on your phone with one tap, or ignore this notification to continue on the page.
+        Get <strong>Yesaya.apk</strong> directly on your phone with one tap, or ignore this prompt to stay on the page.
       </p>
       <div class="popup-btns">
         <a id="popup-apk-btn" class="btn btn-primary" href="#" download="Yesaya.apk" rel="noopener">
@@ -396,8 +381,7 @@
         var host = window.location.hostname || "";
         var pathParts = (window.location.pathname || "/").split("/").filter(Boolean);
         if (host.endsWith(".github.io") && pathParts.length > 0) {
-          var owner = host.replace(".github.io", "");
-          repo = owner + "/" + pathParts[0];
+          repo = host.replace(".github.io", "") + "/" + pathParts[0];
         }
       }
 
@@ -409,6 +393,14 @@
       var mainBtn = document.getElementById("main-apk-btn");
       popupBtn.href = apkUrl;
       mainBtn.href = apkUrl;
+
+      function markDownloading(el) {
+        el.addEventListener("click", function () {
+          el.textContent = "Starting Yesaya.apk download...";
+        });
+      }
+      markDownloading(popupBtn);
+      markDownloading(mainBtn);
 
       var backdrop = document.getElementById("apk-popup");
       document.getElementById("ignore-btn").addEventListener("click", function () {

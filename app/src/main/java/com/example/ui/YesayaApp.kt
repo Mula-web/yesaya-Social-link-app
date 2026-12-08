@@ -2,8 +2,10 @@ package com.example.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,6 +69,7 @@ import com.example.ui.components.YesayaPrismBadge
 import com.example.ui.components.YesayaWordmark
 import com.example.viewmodel.YesayaViewModel
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
@@ -98,8 +101,20 @@ fun YesayaRoot(
 
     var currentUser by remember { mutableStateOf<FirebaseUser?>(null) }
     var startupCheckDone by remember { mutableStateOf(false) }
+    var firebaseMissingConfig by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            try {
+                FirebaseApp.initializeApp(context)
+            } catch (_: Exception) {
+            }
+        }
+        if (FirebaseApp.getApps(context).isEmpty()) {
+            firebaseMissingConfig = true
+            startupCheckDone = true
+            return@LaunchedEffect
+        }
         val auth = Firebase.auth
         currentUser = auth.currentUser
         if (auth.currentUser != null) {
@@ -134,6 +149,31 @@ fun YesayaRoot(
             contentAlignment = Alignment.Center
         ) {
             YesayaPrismBadge(size = 84.dp, cornerRadius = 24.dp)
+        }
+    } else if (firebaseMissingConfig) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                YesayaPrismBadge(size = 76.dp, cornerRadius = 22.dp)
+                Text(
+                    text = "Firebase setup needed for this APK",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+                Text(
+                    text = "This APK was compiled without app/google-services.json. Add your GOOGLE_SERVICES_JSON secret in GitHub Actions to enable sign-in and live sync.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     } else if (user == null) {
         AuthScreen(onAuthSuccess = { /* AuthStateListener updates currentUser */ })

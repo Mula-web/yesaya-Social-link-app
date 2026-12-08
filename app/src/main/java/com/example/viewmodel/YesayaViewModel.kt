@@ -110,6 +110,8 @@ class YesayaViewModel(
     private val _selectedRadiusKm = MutableStateFlow(10)
     val selectedRadiusKm: StateFlow<Int> = _selectedRadiusKm.asStateFlow()
 
+    private var radiusSyncedFromProfile = false
+
     private val _searchAnywhere = MutableStateFlow(false)
     val searchAnywhere: StateFlow<Boolean> = _searchAnywhere.asStateFlow()
 
@@ -119,8 +121,20 @@ class YesayaViewModel(
     private val _usernameAvailable = MutableStateFlow<Boolean?>(null)
     val usernameAvailable: StateFlow<Boolean?> = _usernameAvailable.asStateFlow()
 
-    private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 8)
+    private val _snackbarEvents = MutableSharedFlow<String>(extraBufferCapacity = 16)
     val snackbarEvents = _snackbarEvents.asSharedFlow()
+
+    init {
+        viewModelScope.launch {
+            myProfileState.collect { state ->
+                val profile = (state as? UiState.Success)?.data
+                if (profile != null && !radiusSyncedFromProfile) {
+                    radiusSyncedFromProfile = true
+                    _selectedRadiusKm.value = profile.searchRadiusKm.coerceIn(1, 100)
+                }
+            }
+        }
+    }
 
     // Skumo AI State
     private val _aiMessages = MutableStateFlow(
@@ -238,8 +252,27 @@ class YesayaViewModel(
         _selectedRadiusKm.value = km.coerceIn(1, 100)
     }
 
+    fun saveSearchRadius(km: Int) {
+        val bounded = km.coerceIn(1, 100)
+        _selectedRadiusKm.value = bounded
+        val me = (myProfileState.value as? UiState.Success)?.data ?: return
+        if (me.searchRadiusKm == bounded) return
+        viewModelScope.launch {
+            repository.updateSearchRadius(bounded)
+                .onFailure { err ->
+                    _snackbarEvents.tryEmit(err.localizedMessage ?: "Failed to save search radius.")
+                }
+        }
+    }
+
     fun setSearchAnywhere(anywhere: Boolean) {
         _searchAnywhere.value = anywhere
+    }
+
+    fun showMessage(message: String) {
+        if (message.isNotBlank()) {
+            _snackbarEvents.tryEmit(message)
+        }
     }
 
     fun openChat(chatId: String?) {

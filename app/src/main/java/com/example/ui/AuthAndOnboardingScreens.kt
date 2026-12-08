@@ -426,6 +426,8 @@ fun OnboardingScreen(
                 val encoded = compressImageUriToBase64(context, uri, maxDimension = 360, maxChars = 220_000)
                 if (encoded != null) {
                     photoData = encoded
+                } else {
+                    viewModel.showMessage("Could not process that photo. Try another image.")
                 }
             }
         }
@@ -444,9 +446,13 @@ fun OnboardingScreen(
                     if (locationName.isBlank() || locationName == "Near you") {
                         locationName = res.locationName
                     }
+                } else {
+                    viewModel.showMessage("Could not read GPS location. Make sure phone Location is on.")
                 }
                 locLoading = false
             }
+        } else {
+            viewModel.showMessage("Location permission denied. You can still type your city below.")
         }
     }
 

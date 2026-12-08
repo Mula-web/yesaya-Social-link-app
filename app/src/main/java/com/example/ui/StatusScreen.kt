@@ -289,6 +289,8 @@ fun StatusScreen(
                     if (encoded != null) {
                         viewModel.postStatus("image", caption, bgHex, encoded)
                         showCreateDialog = false
+                    } else {
+                        viewModel.showMessage("Could not process that photo. Try another image.")
                     }
                 }
             }

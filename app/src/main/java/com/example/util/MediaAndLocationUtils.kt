@@ -9,14 +9,20 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.location.Geocoder
+import android.location.LocationManager
+import android.media.AudioAttributes
+import android.media.ExifInterface
 import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Build
+import android.provider.OpenableColumns
 import android.util.Base64
 import android.util.Log
+import android.util.Patterns
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
@@ -27,6 +33,8 @@ import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.SimpleDateFormat
@@ -52,7 +60,7 @@ fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double 
 }
 
 fun formatDistanceKm(distanceKm: Double?): String {
-    if (distanceKm == null) return "Nearby"
+    if (distanceKm == null) return "Distance unknown"
     return when {
         distanceKm < 1.0 -> "< 1 km away"
         distanceKm < 10.0 -> String.format(Locale.US, "%.1f km away", distanceKm)
@@ -78,49 +86,146 @@ fun formatTimestamp(date: Date?): String {
     }
 }
 
+data class DetectedWebLink(
+    val displayText: String,
+    val normalizedUrl: String,
+    val start: Int,
+    val end: Int
+)
+
+fun normalizeWebUrl(rawUrl: String): String {
+    val trimmed = rawUrl.trim()
+    return if (trimmed.startsWith("http://", ignoreCase = true) ||
+        trimmed.startsWith("https://", ignoreCase = true)
+    ) {
+        trimmed
+    } else {
+        "https://$trimmed"
+    }
+}
+
+fun extractWebLinks(text: String): List<DetectedWebLink> {
+    if (text.isBlank()) return emptyList()
+    val matcher = Patterns.WEB_URL.matcher(text)
+    val links = mutableListOf<DetectedWebLink>()
+    while (matcher.find()) {
+        val raw = matcher.group() ?: continue
+        // Trim trailing punctuation like '.', ',', ')', '!' unless balanced
+        val trimmed = raw.trimEnd('.', ',', ';', '!', '?')
+        if (trimmed.isBlank()) continue
+        links += DetectedWebLink(
+            displayText = trimmed,
+            normalizedUrl = normalizeWebUrl(trimmed),
+            start = matcher.start(),
+            end = matcher.start() + trimmed.length
+        )
+    }
+    return links
+}
+
 suspend fun compressImageUriToBase64(
     context: Context,
     uri: Uri,
-    maxDimension: Int = 480,
-    maxChars: Int = 260_000
+    maxDimension: Int = 640,
+    maxChars: Int = 420_000
 ): String? = withContext(Dispatchers.IO) {
     try {
         val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: return@withContext null
-        val original = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size)
-            ?: return@withContext null
 
-        val ratio = minOf(
-            maxDimension.toFloat() / original.width.coerceAtLeast(1),
-            maxDimension.toFloat() / original.height.coerceAtLeast(1),
-            1f
-        )
-        val scaledWidth = (original.width * ratio).roundToInt().coerceAtLeast(1)
-        val scaledHeight = (original.height * ratio).roundToInt().coerceAtLeast(1)
-        val scaled = if (ratio < 1f) {
-            Bitmap.createScaledBitmap(original, scaledWidth, scaledHeight, true)
-        } else {
-            original
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, bounds)
+        var inSample = 1
+        while (bounds.outWidth / inSample > maxDimension * 2 ||
+            bounds.outHeight / inSample > maxDimension * 2
+        ) {
+            inSample *= 2
         }
 
-        var quality = 78
-        var encoded: String
-        do {
-            val out = ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
-            val bytes = out.toByteArray()
-            encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
-            quality -= 12
-        } while (encoded.length > maxChars && quality >= 25)
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = inSample }
+        val decoded = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size, decodeOpts)
+            ?: return@withContext null
 
-        if (scaled !== original) scaled.recycle()
-        original.recycle()
+        val rotated = applyExifRotationIfNeeded(decoded, rawBytes)
+        if (rotated !== decoded) decoded.recycle()
 
-        if (encoded.length > maxChars) null else encoded
+        val encoded = encodeBitmapBounded(rotated, maxDimension = maxDimension, maxChars = maxChars)
+        rotated.recycle()
+        encoded
     } catch (e: Exception) {
         Log.e(TAG, "Failed to compress image", e)
         null
     }
+}
+
+suspend fun compressBitmapToBase64(
+    bitmap: Bitmap,
+    maxDimension: Int = 640,
+    maxChars: Int = 420_000
+): String? = withContext(Dispatchers.IO) {
+    try {
+        encodeBitmapBounded(bitmap, maxDimension = maxDimension, maxChars = maxChars)
+    } catch (e: Exception) {
+        Log.e(TAG, "Failed to encode bitmap", e)
+        null
+    }
+}
+
+private fun applyExifRotationIfNeeded(bitmap: Bitmap, rawBytes: ByteArray): Bitmap {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return bitmap
+    return try {
+        val exif = ExifInterface(ByteArrayInputStream(rawBytes))
+        val orientation = exif.getAttributeInt(
+            ExifInterface.TAG_ORIENTATION,
+            ExifInterface.ORIENTATION_NORMAL
+        )
+        val degrees = when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> 0f
+        }
+        if (degrees == 0f) {
+            bitmap
+        } else {
+            val matrix = Matrix().apply { postRotate(degrees) }
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        }
+    } catch (_: Exception) {
+        bitmap
+    }
+}
+
+private fun encodeBitmapBounded(
+    source: Bitmap,
+    maxDimension: Int,
+    maxChars: Int
+): String? {
+    var currentDim = maxDimension
+    repeat(2) {
+        val ratio = minOf(
+            currentDim.toFloat() / source.width.coerceAtLeast(1),
+            currentDim.toFloat() / source.height.coerceAtLeast(1),
+            1f
+        )
+        val w = (source.width * ratio).roundToInt().coerceAtLeast(1)
+        val h = (source.height * ratio).roundToInt().coerceAtLeast(1)
+        val scaled = if (ratio < 1f) Bitmap.createScaledBitmap(source, w, h, true) else source
+
+        var quality = 80
+        var encoded: String
+        do {
+            val out = ByteArrayOutputStream()
+            scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            encoded = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            quality -= 12
+        } while (encoded.length > maxChars && quality >= 28)
+
+        if (scaled !== source) scaled.recycle()
+        if (encoded.length <= maxChars) return encoded
+        currentDim = (currentDim * 0.65f).roundToInt().coerceAtLeast(200)
+    }
+    return null
 }
 
 suspend fun extractVideoPreviewAndDuration(
@@ -133,16 +238,11 @@ suspend fun extractVideoPreviewAndDuration(
         val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
             ?.toLongOrNull() ?: 0L
         val frame = retriever.getFrameAtTime(0, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+            ?: retriever.getFrameAtTime(-1)
         val encoded = if (frame != null) {
-            val ratio = minOf(400f / frame.width.coerceAtLeast(1), 400f / frame.height.coerceAtLeast(1), 1f)
-            val w = (frame.width * ratio).roundToInt().coerceAtLeast(1)
-            val h = (frame.height * ratio).roundToInt().coerceAtLeast(1)
-            val scaled = if (ratio < 1f) Bitmap.createScaledBitmap(frame, w, h, true) else frame
-            val out = ByteArrayOutputStream()
-            scaled.compress(Bitmap.CompressFormat.JPEG, 70, out)
-            if (scaled !== frame) scaled.recycle()
+            val res = encodeBitmapBounded(frame, maxDimension = 480, maxChars = 320_000)
             frame.recycle()
-            Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
+            res
         } else {
             null
         }
@@ -158,6 +258,62 @@ suspend fun extractVideoPreviewAndDuration(
     }
 }
 
+sealed class AudioImportResult {
+    data class Success(val base64: String, val durationMs: Long, val displayName: String) : AudioImportResult()
+    data object TooLarge : AudioImportResult()
+    data class Failed(val reason: String) : AudioImportResult()
+}
+
+suspend fun readAudioUriToBase64(
+    context: Context,
+    uri: Uri,
+    maxChars: Int = 700_000
+): AudioImportResult = withContext(Dispatchers.IO) {
+    try {
+        val displayName = resolveFileName(context, uri) ?: "Audio clip"
+        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            ?: return@withContext AudioImportResult.Failed("Could not open audio file.")
+        if (bytes.isEmpty()) {
+            return@withContext AudioImportResult.Failed("Audio file is empty.")
+        }
+        val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+        if (encoded.length > maxChars) {
+            return@withContext AudioImportResult.TooLarge
+        }
+        val retriever = MediaMetadataRetriever()
+        val durationMs = try {
+            retriever.setDataSource(context, uri)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+        } catch (_: Exception) {
+            0L
+        } finally {
+            try {
+                retriever.release()
+            } catch (_: Exception) {
+            }
+        }
+        AudioImportResult.Success(encoded, durationMs, displayName)
+    } catch (e: Exception) {
+        Log.e(TAG, "Failed importing audio", e)
+        AudioImportResult.Failed("Unsupported or unreadable audio file.")
+    }
+}
+
+private fun resolveFileName(context: Context, uri: Uri): String? {
+    return try {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (idx >= 0) cursor.getString(idx) else null
+            } else {
+                null
+            }
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
 fun decodeBase64ImageBitmap(base64: String?): ImageBitmap? {
     if (base64.isNullOrBlank()) return null
     return try {
@@ -168,14 +324,25 @@ fun decodeBase64ImageBitmap(base64: String?): ImageBitmap? {
     }
 }
 
+sealed class VoiceRecordResult {
+    data class Success(val base64: String, val durationMs: Long) : VoiceRecordResult()
+    data object TooShort : VoiceRecordResult()
+    data object TooLarge : VoiceRecordResult()
+    data class Failed(val reason: String) : VoiceRecordResult()
+}
+
 class VoiceRecorderHelper(private val context: Context) {
     private var recorder: MediaRecorder? = null
     private var outputFile: File? = null
     private var startTimeMs: Long = 0L
 
     fun startRecording(): Boolean {
+        stopAndDiscard()
+        return startWithConfig(useExplicitRates = true) || startWithConfig(useExplicitRates = false)
+    }
+
+    private fun startWithConfig(useExplicitRates: Boolean): Boolean {
         return try {
-            stopAndDiscard()
             val file = File(context.cacheDir, "yesaya_vn_${System.currentTimeMillis()}.m4a")
             val r = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 MediaRecorder(context)
@@ -186,8 +353,10 @@ class VoiceRecorderHelper(private val context: Context) {
             r.setAudioSource(MediaRecorder.AudioSource.MIC)
             r.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             r.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            r.setAudioEncodingBitRate(32000)
-            r.setAudioSamplingRate(22050)
+            if (useExplicitRates) {
+                r.setAudioEncodingBitRate(48_000)
+                r.setAudioSamplingRate(44_100)
+            }
             r.setMaxDuration(45_000)
             r.setOutputFile(file.absolutePath)
             r.prepare()
@@ -197,15 +366,18 @@ class VoiceRecorderHelper(private val context: Context) {
             startTimeMs = System.currentTimeMillis()
             true
         } catch (e: Exception) {
-            Log.e(TAG, "Failed to start voice recording", e)
+            Log.e(TAG, "Failed to start voice recording (explicitRates=$useExplicitRates)", e)
             stopAndDiscard()
             false
         }
     }
 
-    fun stopAndEncode(): Pair<String, Long>? {
+    fun stopAndEncode(): VoiceRecordResult {
         val file = outputFile
-        val duration = (System.currentTimeMillis() - startTimeMs).coerceAtLeast(500L)
+        val elapsed = (System.currentTimeMillis() - startTimeMs).coerceAtLeast(0L)
+        if (recorder == null || file == null) {
+            return VoiceRecordResult.Failed("Recording was not active.")
+        }
         return try {
             recorder?.apply {
                 stop()
@@ -213,23 +385,34 @@ class VoiceRecorderHelper(private val context: Context) {
             }
             recorder = null
             outputFile = null
-            if (file != null && file.exists()) {
-                val bytes = file.readBytes()
+            if (elapsed < 450L) {
                 file.delete()
-                val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
-                if (encoded.length <= 700_000) {
-                    Pair(encoded, duration)
-                } else {
-                    Log.w(TAG, "Voice note exceeded max Firestore payload")
-                    null
-                }
-            } else {
-                null
+                return VoiceRecordResult.TooShort
             }
+            if (!file.exists()) {
+                return VoiceRecordResult.Failed("Recording file missing.")
+            }
+            val bytes = file.readBytes()
+            file.delete()
+            if (bytes.isEmpty()) {
+                return VoiceRecordResult.TooShort
+            }
+            val encoded = Base64.encodeToString(bytes, Base64.NO_WRAP)
+            if (encoded.length <= 700_000) {
+                VoiceRecordResult.Success(encoded, elapsed.coerceAtLeast(500L))
+            } else {
+                Log.w(TAG, "Voice note exceeded max Firestore payload")
+                VoiceRecordResult.TooLarge
+            }
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Recording stopped too quickly or invalid state", e)
+            stopAndDiscard()
+            if (elapsed < 750L) VoiceRecordResult.TooShort
+            else VoiceRecordResult.Failed("Could not save voice recording.")
         } catch (e: Exception) {
             Log.e(TAG, "Failed stopping voice recording", e)
             stopAndDiscard()
-            null
+            VoiceRecordResult.Failed("Could not save voice recording.")
         }
     }
 
@@ -260,6 +443,12 @@ class VoicePlayerHelper(private val context: Context) {
             file.writeBytes(bytes)
             tempFile = file
             player = MediaPlayer().apply {
+                setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build()
+                )
                 setDataSource(file.absolutePath)
                 setOnCompletionListener {
                     stop()
@@ -267,7 +456,7 @@ class VoicePlayerHelper(private val context: Context) {
                 }
                 setOnErrorListener { _, _, _ ->
                     stop()
-                    onError("Unable to play voice note.")
+                    onError("Unable to play this audio clip.")
                     true
                 }
                 prepare()
@@ -276,7 +465,7 @@ class VoicePlayerHelper(private val context: Context) {
         } catch (e: Exception) {
             Log.e(TAG, "Failed playing audio", e)
             stop()
-            onError("Unable to play voice note.")
+            onError("Unable to play this audio clip.")
         }
     }
 
@@ -312,12 +501,19 @@ suspend fun fetchCoarseLocation(context: Context): CoarseLocationResult? = withC
     try {
         val client = LocationServices.getFusedLocationProviderClient(context)
         val cts = CancellationTokenSource()
-        val loc = try {
-            client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cts.token).await()
+        val fused = withTimeoutOrNull(7_000L) {
+            try {
+                client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, cts.token).await()
+            } catch (_: Exception) {
+                null
+            }
+        } ?: try {
+            withTimeoutOrNull(2_000L) { client.lastLocation.await() }
         } catch (_: Exception) {
             null
-        } ?: client.lastLocation.await()
+        }
 
+        val loc = fused ?: getLastKnownPlatformLocation(context)
         if (loc == null) return@withContext null
 
         // Round to ~1km privacy precision
@@ -327,6 +523,23 @@ suspend fun fetchCoarseLocation(context: Context): CoarseLocationResult? = withC
         CoarseLocationResult(roundedLat, roundedLon, city)
     } catch (e: Exception) {
         Log.w(TAG, "Location lookup failed", e)
+        null
+    }
+}
+
+@SuppressLint("MissingPermission")
+private fun getLastKnownPlatformLocation(context: Context): android.location.Location? {
+    return try {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+        val providers = listOf(LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
+        providers.mapNotNull { provider ->
+            try {
+                if (lm.isProviderEnabled(provider)) lm.getLastKnownLocation(provider) else null
+            } catch (_: Exception) {
+                null
+            }
+        }.maxByOrNull { it.time }
+    } catch (_: Exception) {
         null
     }
 }

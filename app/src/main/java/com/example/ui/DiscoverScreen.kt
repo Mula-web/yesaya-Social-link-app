@@ -40,6 +40,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
@@ -114,17 +115,24 @@ fun DiscoverScreen(
     var selectedTab by remember { mutableIntStateOf(0) }
     var candidateToLink by remember { mutableStateOf<DiscoverCandidate?>(null) }
     var showRadiusPanel by remember { mutableStateOf(false) }
+    var isLocating by remember { mutableStateOf(false) }
 
     val locationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
+            isLocating = true
             scope.launch {
                 val res = fetchCoarseLocation(context)
+                isLocating = false
                 if (res != null) {
                     viewModel.updateMyLocation(res.latitude, res.longitude, res.locationName)
+                } else {
+                    viewModel.showMessage("Could not read GPS location. Make sure phone Location is turned on.")
                 }
             }
+        } else {
+            viewModel.showMessage("Location permission is needed for km radius search.")
         }
     }
 
@@ -145,28 +153,37 @@ fun DiscoverScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Discover",
                             style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = if (searchAnywhere) {
-                                "Searching everywhere"
-                            } else {
-                                "Within $radiusKm km · ${myProfile?.locationName?.ifBlank { "Location" } ?: "Location"}"
+                            text = when {
+                                searchAnywhere -> "Searching worldwide · Radius off"
+                                myProfile?.latitude != null && myProfile.longitude != null ->
+                                    "Within $radiusKm km · ${myProfile.locationName.ifBlank { "GPS active" }}"
+                                else -> "Radius $radiusKm km · Set GPS for distances"
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary
                         )
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
                         IconButton(
                             onClick = { locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+                            enabled = !isLocating,
                             modifier = Modifier.testTag("refresh_location_button")
                         ) {
-                            Icon(Icons.Default.MyLocation, contentDescription = "Update location")
+                            if (isLocating) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            } else {
+                                Icon(Icons.Default.MyLocation, contentDescription = "Update location")
+                            }
                         }
                         FilterChip(
                             selected = showRadiusPanel,
@@ -233,8 +250,50 @@ fun DiscoverScreen(
                                 Slider(
                                     value = radiusKm.toFloat(),
                                     onValueChange = { viewModel.setSelectedRadiusKm(it.roundToInt()) },
+                                    onValueChangeFinished = { viewModel.saveSearchRadius(radiusKm) },
                                     valueRange = 1f..100f
                                 )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    listOf(5, 10, 25, 50, 100).forEach { presetKm ->
+                                        FilterChip(
+                                            selected = radiusKm == presetKm,
+                                            onClick = { viewModel.saveSearchRadius(presetKm) },
+                                            label = { Text("${presetKm}km") }
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!searchAnywhere && (myProfile?.latitude == null || myProfile.longitude == null)) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Text(
+                                text = "Enable GPS to filter & sort people within $radiusKm km.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            TextButton(
+                                onClick = { locationLauncher.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+                                enabled = !isLocating
+                            ) {
+                                Text("Enable GPS")
                             }
                         }
                     }
@@ -476,9 +535,19 @@ private fun DiscoverCandidateCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    val metaLine = buildString {
+                        append("@${user.username}")
+                        if (candidate.distanceKm != null) {
+                            append(" · ${formatDistanceKm(candidate.distanceKm)}")
+                            if (user.locationName.isNotBlank()) append(" (${user.locationName})")
+                        } else if (user.locationName.isNotBlank()) {
+                            append(" · ${user.locationName}")
+                        } else {
+                            append(" · ${formatDistanceKm(null)}")
+                        }
+                    }
                     Text(
-                        text = "@${user.username} · ${formatDistanceKm(candidate.distanceKm)}" +
-                            if (user.locationName.isNotBlank()) " (${user.locationName})" else "",
+                        text = metaLine,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

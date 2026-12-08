@@ -52,7 +52,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -324,7 +326,19 @@ private fun AuthenticatedYesayaShell(
                                                             )
                                                         }
                                                     },
-                                                    label = { Text(tab.label, maxLines = 1) },
+                                                    label = {
+                                                        Text(
+                                                            text = tab.label,
+                                                            maxLines = 1,
+                                                            softWrap = false,
+                                                            overflow = TextOverflow.Ellipsis,
+                                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                                fontSize = 10.5.sp,
+                                                                lineHeight = 12.sp,
+                                                                letterSpacing = (-0.2).sp
+                                                            )
+                                                        )
+                                                    },
                                                     modifier = Modifier.testTag(tab.testTag)
                                                 )
                                             }

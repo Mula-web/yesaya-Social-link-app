@@ -323,6 +323,24 @@ class YesayaRepository(
         }
     }
 
+    suspend fun updateSearchRadius(searchRadiusKm: Int): Result<Unit> {
+        return try {
+            val uid = requireUserId()
+            db.collection("users").document(uid).update(
+                mapOf(
+                    "searchRadiusKm" to searchRadiusKm.coerceIn(1, 100),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.UPDATE, "users/${auth.currentUser?.uid}")
+            Result.failure(e)
+        }
+    }
+
     suspend fun sendLinkRequest(
         me: UserProfile,
         target: UserProfile,

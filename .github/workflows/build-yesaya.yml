@@ -23,22 +23,41 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Configure pre-installed Android SDK & licenses
+      - name: Configure Android SDK & licenses
         run: |
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
-          echo "Using Android SDK at: $SDK_DIR"
-          mkdir -p "$SDK_DIR/licenses"
-          SDKMANAGER="$(find "$SDK_DIR" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
-          if [ -n "$SDKMANAGER" ]; then
-            chmod +x "$SDKMANAGER"
-            (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_DIR" --licenses || true
+          if [ ! -d "$SDK_DIR" ] || [ ! -w "$SDK_DIR" ]; then
+            echo "Preparing writable Android SDK at $HOME/android-sdk"
+            mkdir -p "$HOME/android-sdk/licenses" "$HOME/android-sdk/platforms" "$HOME/android-sdk/build-tools"
+            if [ -d "$SDK_DIR/licenses" ]; then
+              cp -rn "$SDK_DIR/licenses/." "$HOME/android-sdk/licenses/" 2>/dev/null || true
+            fi
+            for sub in platform-tools cmdline-tools; do
+              if [ -d "$SDK_DIR/$sub" ] && [ ! -e "$HOME/android-sdk/$sub" ]; then
+                ln -s "$SDK_DIR/$sub" "$HOME/android-sdk/$sub" 2>/dev/null || true
+              fi
+            done
+            SDK_DIR="$HOME/android-sdk"
           fi
+          mkdir -p "$SDK_DIR/licenses" "$SDK_DIR/platforms" "$SDK_DIR/build-tools"
+          printf '%s\n' \
+            "24333f8a63b6825ea9c5514f83c2829b004d1fee" \
+            "8933bad161af4178b1185d1a37fbf41ea5269c55" \
+            "d56f5187479451eabf01fb78af6dfcb131a6481e" > "$SDK_DIR/licenses/android-sdk-license"
+          printf '%s\n' "84831b9409646a918e30573bab4c9c91346d8abd" > "$SDK_DIR/licenses/android-sdk-preview-license"
           echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
 
       - name: Prepare Gradle & signing keystore
         run: |
-          chmod +x gradlew
+          if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then
+            chmod +x gradlew
+            echo "GRADLE_CMD=./gradlew" >> "$GITHUB_ENV"
+          else
+            curl -fsSL https://services.gradle.org/distributions/gradle-9.3.1-bin.zip -o /tmp/gradle.zip
+            unzip -q /tmp/gradle.zip -d /tmp/gradle-dist
+            echo "GRADLE_CMD=/tmp/gradle-dist/gradle-9.3.1/bin/gradle" >> "$GITHUB_ENV"
+          fi
           if [ -f debug.keystore.base64 ]; then
             base64 -d debug.keystore.base64 > debug.keystore
           else
@@ -52,11 +71,11 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build Yesaya APK
-        run: ./gradlew assembleDebug --no-daemon
+        run: ${{ env.GRADLE_CMD }} assembleDebug --no-daemon
 
       - name: Prepare release & web assets
         run: |
-          mkdir -p dist
+          mkdir -p dist docs
           cp app/build/outputs/apk/debug/app-debug.apk dist/Yesaya.apk
           cp app/src/main/res/drawable/yesaya_solar_icon.png docs/yesaya-icon.png
           sed -i "s|__GITHUB_REPO__|${{ github.repository }}|g" docs/index.html
